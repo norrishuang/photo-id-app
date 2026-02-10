@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>证件照生成器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .upload-zone {
+            border: 2px dashed #cbd5e1;
+            transition: all 0.3s ease;
+        }
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .spec-card {
+            transition: all 0.2s ease;
+        }
+        .spec-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .spec-card.selected {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .loading-overlay {
+            background: rgba(255,255,255,0.9);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- Header -->
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">📷 证件照生成器</h1>
+            <p class="text-gray-600">上传照片，一键生成各类证件照</p>
+        </header>
+
+        <div class="grid md:grid-cols-2 gap-8">
+            <!-- 左侧：上传区域 -->
+            <div class="space-y-6">
+                <div class="bg-white rounded-2xl shadow-sm p-6">
+                    <h2 class="text-lg font-semibold text-gray-800 mb-4">1. 上传照片</h2>
+                    
+                    <!-- 上传区域 -->
+                    <div id="uploadZone" class="upload-zone rounded-xl p-8 text-center cursor-pointer">
+                        <input type="file" id="fileInput" accept="image/*" class="hidden">
+                        <div id="uploadPlaceholder">
+                            <div class="text-5xl mb-4">📤</div>
+                            <p class="text-gray-600 mb-2">点击或拖拽上传照片</p>
+                            <p class="text-sm text-gray-400">支持 JPG、PNG 格式</p>
+                        </div>
+                        <div id="uploadPreview" class="hidden">
+                            <img id="previewImg" class="max-h-64 mx-auto rounded-lg shadow-sm">
+                            <p id="fileName" class="mt-3 text-sm text-gray-600"></p>
+                            <button id="changeBtn" class="mt-2 text-blue-500 text-sm hover:underline">更换照片</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 规格选择 -->
+                <div class="bg-white rounded-2xl shadow-sm p-6">
+                    <h2 class="text-lg font-semibold text-gray-800 mb-4">2. 选择证件类型</h2>
+                    
+                    <!-- 分类标签 -->
+                    <div class="flex flex-wrap gap-2 mb-4">
+                        <button class="category-btn px-3 py-1 rounded-full text-sm bg-blue-500 text-white" data-category="all">全部</button>
+                        <button class="category-btn px-3 py-1 rounded-full text-sm bg-gray-200 text-gray-700" data-category="cn">中国</button>
+                        <button class="category-btn px-3 py-1 rounded-full text-sm bg-gray-200 text-gray-700" data-category="us">美国</button>
+                        <button class="category-btn px-3 py-1 rounded-full text-sm bg-gray-200 text-gray-700" data-category="eu">欧洲</button>
+                        <button class="category-btn px-3 py-1 rounded-full text-sm bg-gray-200 text-gray-700" data-category="asia">亚洲</button>
+                    </div>
+
+                    <!-- 规格列表 -->
+                    <div id="specsList" class="grid grid-cols-2 gap-3 max-h-80 overflow-y-auto">
+                        <!-- 动态填充 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：预览和下载 -->
+            <div class="space-y-6">
+                <div class="bg-white rounded-2xl shadow-sm p-6">
+                    <h2 class="text-lg font-semibold text-gray-800 mb-4">3. 预览与下载</h2>
+                    
+                    <div id="resultArea" class="text-center">
+                        <div id="resultPlaceholder" class="py-16 text-gray-400">
+                            <div class="text-5xl mb-4">🖼️</div>
+                            <p>上传照片并选择规格后</p>
+                            <p>点击下方按钮生成证件照</p>
+                        </div>
+                        <div id="resultPreview" class="hidden">
+                            <img id="resultImg" class="max-h-80 mx-auto rounded-lg shadow-md border">
+                            <div id="resultInfo" class="mt-4 text-sm text-gray-600"></div>
+                        </div>
+                    </div>
+
+                    <!-- 生成按钮 -->
+                    <button id="generateBtn" disabled
+                        class="w-full mt-6 py-3 px-6 bg-blue-500 text-white rounded-xl font-semibold 
+                               disabled:bg-gray-300 disabled:cursor-not-allowed
+                               hover:bg-blue-600 transition-colors">
+                        生成证件照
+                    </button>
+
+                    <!-- 下载按钮 -->
+                    <button id="downloadBtn" 
+                        class="hidden w-full mt-3 py-3 px-6 bg-green-500 text-white rounded-xl font-semibold
+                               hover:bg-green-600 transition-colors">
+                        下载证件照
+                    </button>
+                </div>
+
+                <!-- 使用说明 -->
+                <div class="bg-blue-50 rounded-2xl p-6">
+                    <h3 class="font-semibold text-blue-800 mb-3">💡 使用提示</h3>
+                    <ul class="text-sm text-blue-700 space-y-2">
+                        <li>• 请上传正面清晰的人像照片</li>
+                        <li>• 照片中应只包含一个人</li>
+                        <li>• 光线均匀，避免过曝或过暗</li>
+                        <li>• 背景会自动去除并替换为白色</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="text-center mt-12 text-gray-400 text-sm">
+            <p>证件照仅供参考，正式使用请确认符合官方要求</p>
+        </footer>
+    </div>
+
+    <!-- Loading 遮罩 -->
+    <div id="loadingOverlay" class="hidden fixed inset-0 loading-overlay flex items-center justify-center z-50">
+        <div class="text-center">
+            <div class="inline-block animate-spin text-5xl mb-4">⚙️</div>
+            <p class="text-gray-600">正在处理中...</p>
+            <p class="text-sm text-gray-400">人脸检测 → 背景去除 → 智能裁剪</p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin;
+        
+        let selectedFile = null;
+        let selectedSpec = null;
+        let specs = [];
+        let resultBlob = null;
+
+        // 元素引用
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const uploadPlaceholder = document.getElementById('uploadPlaceholder');
+        const uploadPreview = document.getElementById('uploadPreview');
+        const previewImg = document.getElementById('previewImg');
+        const fileName = document.getElementById('fileName');
+        const specsList = document.getElementById('specsList');
+        const generateBtn = document.getElementById('generateBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const resultPlaceholder = document.getElementById('resultPlaceholder');
+        const resultPreview = document.getElementById('resultPreview');
+        const resultImg = document.getElementById('resultImg');
+        const resultInfo = document.getElementById('resultInfo');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+
+        // 分类映射
+        const categoryMap = {
+            'all': () => true,
+            'cn': (id) => id.startsWith('cn_'),
+            'us': (id) => id.startsWith('us_'),
+            'eu': (id) => ['schengen', 'uk_visa'].includes(id),
+            'asia': (id) => ['jp_visa', 'kr_visa', 'sg_visa', 'th_visa'].includes(id)
+        };
+
+        // 加载规格列表
+        async function loadSpecs() {
+            try {
+                const res = await fetch(`${API_BASE}/api/specs`);
+                specs = await res.json();
+                renderSpecs(specs);
+            } catch (e) {
+                console.error('加载规格失败:', e);
+            }
+        }
+
+        // 渲染规格列表
+        function renderSpecs(items, category = 'all') {
+            const filter = categoryMap[category] || categoryMap['all'];
+            const filtered = items.filter(s => filter(s.id));
+            
+            specsList.innerHTML = filtered.map(spec => `
+                <div class="spec-card p-3 border rounded-xl cursor-pointer ${selectedSpec?.id === spec.id ? 'selected' : ''}" 
+                     data-spec-id="${spec.id}">
+                    <div class="font-medium text-gray-800 text-sm">${spec.name}</div>
+                    <div class="text-xs text-gray-500 mt-1">${spec.description}</div>
+                </div>
+            `).join('');
+
+            // 绑定点击事件
+            document.querySelectorAll('.spec-card').forEach(card => {
+                card.addEventListener('click', () => selectSpec(card.dataset.specId));
+            });
+        }
+
+        // 选择规格
+        function selectSpec(specId) {
+            selectedSpec = specs.find(s => s.id === specId);
+            document.querySelectorAll('.spec-card').forEach(card => {
+                card.classList.toggle('selected', card.dataset.specId === specId);
+            });
+            updateGenerateButton();
+        }
+
+        // 分类切换
+        document.querySelectorAll('.category-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.category-btn').forEach(b => {
+                    b.classList.remove('bg-blue-500', 'text-white');
+                    b.classList.add('bg-gray-200', 'text-gray-700');
+                });
+                btn.classList.remove('bg-gray-200', 'text-gray-700');
+                btn.classList.add('bg-blue-500', 'text-white');
+                renderSpecs(specs, btn.dataset.category);
+            });
+        });
+
+        // 文件上传
+        uploadZone.addEventListener('click', (e) => {
+            if (e.target.id !== 'changeBtn') {
+                fileInput.click();
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) handleFile(file);
+        });
+
+        // 拖拽上传
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('dragover');
+        });
+
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragover');
+        });
+
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                handleFile(file);
+            }
+        });
+
+        // 处理文件
+        function handleFile(file) {
+            selectedFile = file;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImg.src = e.target.result;
+                fileName.textContent = file.name;
+                uploadPlaceholder.classList.add('hidden');
+                uploadPreview.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+            updateGenerateButton();
+            // 重置结果
+            resetResult();
+        }
+
+        // 更换照片
+        document.getElementById('changeBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            fileInput.click();
+        });
+
+        // 更新生成按钮状态
+        function updateGenerateButton() {
+            generateBtn.disabled = !(selectedFile && selectedSpec);
+        }
+
+        // 重置结果
+        function resetResult() {
+            resultPreview.classList.add('hidden');
+            resultPlaceholder.classList.remove('hidden');
+            downloadBtn.classList.add('hidden');
+            resultBlob = null;
+        }
+
+        // 生成证件照
+        generateBtn.addEventListener('click', async () => {
+            if (!selectedFile || !selectedSpec) return;
+
+            loadingOverlay.classList.remove('hidden');
+
+            try {
+                const formData = new FormData();
+                formData.append('file', selectedFile);
+                formData.append('spec_id', selectedSpec.id);
+
+                const res = await fetch(`${API_BASE}/api/preview`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.detail || '处理失败');
+                }
+
+                const data = await res.json();
+                
+                // 显示结果
+                resultImg.src = data.image;
+                resultInfo.innerHTML = `
+                    <span class="font-medium">${selectedSpec.name}</span>
+                    <span class="mx-2">|</span>
+                    <span>${selectedSpec.width} × ${selectedSpec.height} px</span>
+                `;
+                resultPlaceholder.classList.add('hidden');
+                resultPreview.classList.remove('hidden');
+                downloadBtn.classList.remove('hidden');
+
+                // 保存 blob 用于下载
+                const base64 = data.image.split(',')[1];
+                const binary = atob(base64);
+                const array = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) {
+                    array[i] = binary.charCodeAt(i);
+                }
+                resultBlob = new Blob([array], {type: 'image/jpeg'});
+
+            } catch (e) {
+                alert(e.message);
+            } finally {
+                loadingOverlay.classList.add('hidden');
+            }
+        });
+
+        // 下载
+        downloadBtn.addEventListener('click', () => {
+            if (!resultBlob) return;
+            const url = URL.createObjectURL(resultBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${selectedSpec.id}_photo.jpg`;
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+
+        // 初始化
+        loadSpecs();
+    </script>
+</body>
+</html>
